@@ -5,6 +5,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AuthService } from '../services/auth.service';
 
+
 @Component({
   selector: 'app-home',
   templateUrl: 'home.page.html',

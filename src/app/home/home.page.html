@@ -31,7 +31,7 @@
   } @else {
     <div class="grid">
       @for (m of movies; track m.id) {
-        <div class="card">
+        <div class="card" (click)="openMovie(m.id)">
           @if (m.posterUrl) {
             <img [src]="m.posterUrl" [alt]="m.title" loading="lazy" />
           } @else {

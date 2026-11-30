@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonButton } from '@ionic/angular';
 import { doc, getDoc } from 'firebase/firestore';
@@ -16,6 +16,7 @@ export class HomePage implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   private tmdb = inject(TmdbService);
+  private cdr = inject(ChangeDetectorRef);
 
   isAdmin = false;
   movies: MovieSummary[] = [];
@@ -31,6 +32,7 @@ export class HomePage implements OnInit {
     if (!user) return;
     const snap = await getDoc(doc(db, 'users', user.uid));
     this.isAdmin = snap.exists() && snap.data()['role'] === 'admin';
+    this.cdr.markForCheck();
   }
 
   async loadMovies() {
@@ -45,6 +47,7 @@ export class HomePage implements OnInit {
       this.movies = [];
     } finally {
       this.loading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -56,6 +59,10 @@ export class HomePage implements OnInit {
 
   goProfile() {
     this.router.navigateByUrl('/profile');
+  }
+
+    openMovie(id: number) {
+    this.router.navigate(['/movie', id]);
   }
 
   goAdmin() {

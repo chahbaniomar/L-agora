@@ -12,5 +12,37 @@
 </ion-header>
 
 <ion-content class="ion-padding">
-  <h2>Bienvenue sur L'Agora</h2>
+  <input
+    class="search"
+    type="search"
+    placeholder="Rechercher un film..."
+    [value]="searchTerm"
+    (input)="onSearch($event)"
+  />
+
+  <h2 class="section-title">{{ searchTerm.trim() ? 'Résultats' : 'Films populaires' }}</h2>
+
+  @if (loading) {
+    <p class="info">Chargement...</p>
+  } @else if (errorMsg) {
+    <p class="info error">{{ errorMsg }}</p>
+  } @else if (movies.length === 0) {
+    <p class="info">Aucun film trouvé.</p>
+  } @else {
+    <div class="grid">
+      @for (m of movies; track m.id) {
+        <div class="card" (click)="openMovie(m.id)">
+          @if (m.posterUrl) {
+            <img [src]="m.posterUrl" [alt]="m.title" loading="lazy" />
+          } @else {
+            <div class="no-poster">Pas d'affiche</div>
+          }
+          <div class="card-info">
+            <div class="card-title">{{ m.title }}</div>
+            <div class="card-meta">{{ m.year ?? '—' }} • ⭐ {{ m.voteAverage.toFixed(1) }}</div>
+          </div>
+        </div>
+      }
+    </div>
+  }
 </ion-content>

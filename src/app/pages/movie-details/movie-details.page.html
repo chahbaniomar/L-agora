@@ -1,0 +1,49 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/home"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ movie?.title ?? 'Détails du film' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  @if (loading) {
+    <p class="info">Chargement...</p>
+  } @else if (errorMsg) {
+    <p class="info error">{{ errorMsg }}</p>
+  } @else if (movie) {
+    <div class="layout">
+      @if (movie.posterUrl) {
+        <img class="poster" [src]="movie.posterUrl" [alt]="movie.title" />
+      }
+
+      <div class="content">
+        <h1>{{ movie.title }}</h1>
+        <p class="meta">
+          {{ movie.year ?? '—' }} • ⭐ {{ movie.voteAverage.toFixed(1) }}
+        </p>
+
+        <div class="genres">
+          @for (g of movie.genres; track g.id) {
+            <span class="chip">{{ g.name }}</span>
+          }
+        </div>
+
+        <h3>Résumé</h3>
+        <p>{{ movie.overview || 'Aucun résumé disponible.' }}</p>
+
+        <h3>Acteurs principaux</h3>
+        @if (movie.cast.length === 0) {
+          <p class="meta">Aucune information disponible.</p>
+        } @else {
+          <ul class="cast">
+            @for (a of movie.cast; track a.id) {
+              <li><strong>{{ a.name }}</strong> <span class="meta">{{ a.character }}</span></li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+</ion-content>

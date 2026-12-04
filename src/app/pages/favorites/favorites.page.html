@@ -1,0 +1,35 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/home"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Mes favoris</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  @if (loading) {
+    <p class="info">Chargement...</p>
+  } @else if (errorMsg) {
+    <p class="info error">{{ errorMsg }}</p>
+  } @else if (movies.length === 0) {
+    <p class="info">Tu n'as pas encore de favoris. Ajoutes-en depuis la page d'un film.</p>
+  } @else {
+    <div class="grid">
+      @for (m of movies; track m.id) {
+        <div class="card" (click)="openMovie(m.id)">
+          @if (m.posterUrl) {
+            <img [src]="m.posterUrl" [alt]="m.title" loading="lazy" />
+          } @else {
+            <div class="no-poster">Pas d'affiche</div>
+          }
+          <div class="card-info">
+            <div class="card-title">{{ m.title }}</div>
+            <div class="card-meta">{{ m.year ?? '—' }} • ⭐ {{ m.voteAverage.toFixed(1) }}</div>
+            <button class="remove" (click)="remove($event, m.id)">Retirer</button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</ion-content>

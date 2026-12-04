@@ -24,6 +24,10 @@
           {{ movie.year ?? '—' }} • ⭐ {{ movie.voteAverage.toFixed(1) }}
         </p>
 
+        <button class="fav-btn" [class.active]="isFavorite" [disabled]="favBusy" (click)="toggleFavorite()">
+          {{ isFavorite ? '♥ Dans mes favoris' : '♡ Ajouter aux favoris' }}
+        </button>
+        
         <div class="genres">
           @for (g of movie.genres; track g.id) {
             <span class="chip">{{ g.name }}</span>

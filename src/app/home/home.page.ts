@@ -65,6 +65,10 @@ export class HomePage implements OnInit {
     this.router.navigateByUrl('/favorites');
   }
 
+    goMatching() {
+    this.router.navigateByUrl('/matching');
+  }
+
     openMovie(id: number) {
     this.router.navigate(['/movie', id]);
   }

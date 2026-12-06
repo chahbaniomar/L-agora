@@ -38,6 +38,12 @@ export const routes: Routes = [
       import('./pages/favorites/favorites.page').then((m) => m.FavoritesPage),
     canActivate: [authGuard],
   },
+    {
+    path: 'matching',
+    loadComponent: () =>
+      import('./pages/matching/matching.page').then((m) => m.MatchingPage),
+    canActivate: [authGuard],
+  },
   {
     path: 'admin',
     loadComponent: () => import('./pages/admin/admin.page').then((m) => m.AdminPage),

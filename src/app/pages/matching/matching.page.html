@@ -1,0 +1,74 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/home"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Matching</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  @if (loading) {
+    <p class="info">Calcul des correspondances...</p>
+  } @else if (errorMsg) {
+    <p class="info error">{{ errorMsg }}</p>
+  } @else if (myCount === 0) {
+    <p class="info">Ajoute d'abord des films à tes favoris pour trouver des correspondances.</p>
+  } @else if (matches.length === 0) {
+    <p class="info">Aucun autre utilisateur n'a encore de favoris.</p>
+  } @else {
+    <label class="filter">
+      <input type="checkbox" [checked]="onlyCompatible" (change)="toggleFilter()" />
+      Afficher uniquement les profils compatibles (plus de {{ threshold }} %)
+    </label>
+
+    @if (visible.length === 0) {
+      <p class="info">Aucun profil compatible pour le moment.</p>
+    }
+
+    @for (m of visible; track m.uid) {
+      <div class="user-card" [class.compatible]="m.result.isMatch">
+        <div class="avatar">
+          @if (m.photo) {
+            <img [src]="m.photo" alt="" />
+          } @else {
+            {{ initials(m) }}
+          }
+        </div>
+
+        <div class="user-info">
+          <div class="name">{{ m.prenom }} {{ m.nom }}</div>
+          <div class="sub">{{ m.favoritesCount }} film(s) favori(s)</div>
+
+          <div class="bar">
+            <span class="label">Films</span>
+            <div class="track"><div class="fill" [style.width.%]="pct(m.result.breakdown.films)"></div></div>
+            <span class="value">{{ pct(m.result.breakdown.films) }} %</span>
+          </div>
+          <div class="bar">
+            <span class="label">Genres</span>
+            <div class="track"><div class="fill" [style.width.%]="pct(m.result.breakdown.genres)"></div></div>
+            <span class="value">{{ pct(m.result.breakdown.genres) }} %</span>
+          </div>
+          <div class="bar">
+            <span class="label">Acteurs</span>
+            <div class="track"><div class="fill" [style.width.%]="pct(m.result.breakdown.actors)"></div></div>
+            <span class="value">{{ pct(m.result.breakdown.actors) }} %</span>
+          </div>
+          <div class="bar">
+            <span class="label">Années</span>
+            <div class="track"><div class="fill" [style.width.%]="pct(m.result.breakdown.years)"></div></div>
+            <span class="value">{{ pct(m.result.breakdown.years) }} %</span>
+          </div>
+        </div>
+
+        <div class="score">
+          <div class="percent">{{ m.result.score }} %</div>
+          @if (m.result.isMatch) {
+            <span class="badge">Compatible</span>
+          }
+        </div>
+      </div>
+    }
+  }
+</ion-content>

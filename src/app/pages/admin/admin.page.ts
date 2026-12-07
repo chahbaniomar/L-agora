@@ -1,31 +1,13 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  IonContent, IonHeader, IonToolbar, IonTitle, IonButtons,
-  IonBackButton, IonInput, IonButton, ToastController,
+  AlertController, IonBackButton, IonButton, IonButtons, IonContent, IonHeader,
+  IonInput, IonTitle, IonToolbar, ToastController,
 } from '@ionic/angular';
-import {
-  addDoc, collection, deleteDoc, doc, getDocs,
-  orderBy, query, serverTimestamp, updateDoc,
-} from 'firebase/firestore';
-import { db } from '../../firebase';
+import { AdminService, AppUser, filterUsers, getToggleBlockReason, StatusFilter } from '../../services/admin.service';
 import { AuthService } from '../../services/auth.service';
-
-interface AppUser {
-  id: string;
-  prenom: string;
-  nom: string;
-  email: string;
-  role: string;
-  active: boolean;
-}
-
-interface Film {
-  id: string;
-  titre: string;
-  annee: number;
-  genres: string[];
-}
+import { CustomFilm, CustomFilmsService } from '../../services/custom-films.service';
+import { FilmErrors, validateFilm } from '../../services/film-validation';
 
 @Component({
   selector: 'app-admin',
@@ -39,108 +21,144 @@ interface Film {
 })
 export class AdminPage implements OnInit {
   private authService = inject(AuthService);
+  private admin = inject(AdminService);
+  private customFilms = inject(CustomFilmsService);
   private toast = inject(ToastController);
+  private alerts = inject(AlertController);
 
-  tab: 'users' | 'films' = 'users';
-  myUid = '';
+  tab = signal<'users' | 'films'>('users');
+  myUid = signal('');
 
-  users: AppUser[] = [];
-  films: Film[] = [];
+  // ---------- Utilisateurs ----------
+  users = signal<AppUser[]>([]);
+  usersLoading = signal(true);
+  usersError = signal('');
+  busyUserId = signal<string | null>(null);
+  search = signal('');
+  statusFilter = signal<StatusFilter>('all');
+  filteredUsers = computed(() => filterUsers(this.users(), this.search(), this.statusFilter()));
+  disabledCount = computed(() => this.users().filter((u) => !u.active).length);
 
-  titre = '';
-  resume = '';
-  genres = '';
-  annee: number | null = null;
-  acteurs = '';
-  affiche = '';
+  // ---------- Films ----------
+  films = signal<CustomFilm[]>([]);
+  filmsLoading = signal(true);
+  filmsError = signal('');
+  saving = signal(false);
+
+  titre = signal('');
+  resume = signal('');
+  annee = signal<number | string | null>(null);
+  genres = signal('');
+  acteurs = signal('');
+  affiche = signal('');
+  errors = signal<FilmErrors>({});
 
   async ngOnInit() {
     const user = await this.authService.getCurrentUser();
-    this.myUid = user?.uid ?? '';
-    await this.loadUsers();
-    await this.loadFilms();
+    this.myUid.set(user?.uid ?? '');
+    await Promise.all([this.loadUsers(), this.loadFilms()]);
   }
 
   // ---------- Utilisateurs ----------
 
   async loadUsers() {
-    const snap = await getDocs(collection(db, 'users'));
-    this.users = snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        prenom: data['prenom'] ?? '',
-        nom: data['nom'] ?? '',
-        email: data['email'] ?? '',
-        role: data['role'] ?? 'user',
-        active: data['active'] !== false,
-      };
-    });
+    this.usersLoading.set(true);
+    this.usersError.set('');
+    try {
+      this.users.set(await this.admin.listUsers());
+    } catch (e) {
+      console.error(e);
+      this.usersError.set('Impossible de charger les utilisateurs.');
+    } finally {
+      this.usersLoading.set(false);
+    }
   }
 
   async toggleActive(u: AppUser) {
-    if (u.id === this.myUid) {
-      return this.show('Tu ne peux pas désactiver ton propre compte', 'warning');
+    const reason = getToggleBlockReason(u, this.myUid());
+    if (reason) return this.show(reason, 'warning');
+
+    const newState = !u.active;
+    if (!newState) {
+      const ok = await this.confirm(
+        'Désactiver ce compte ?',
+        `${u.prenom} ${u.nom} ne pourra plus se connecter. Son compte et ses données sont conservés.`,
+        'Désactiver',
+      );
+      if (!ok) return;
     }
+
+    this.busyUserId.set(u.id);
     try {
-      const newState = !u.active;
-      await updateDoc(doc(db, 'users', u.id), { active: newState });
-      u.active = newState;
+      await this.admin.setActive(u.id, newState);
+      this.users.update((list) => list.map((x) => (x.id === u.id ? { ...x, active: newState } : x)));
       this.show(newState ? 'Compte activé' : 'Compte désactivé', 'success');
     } catch (e) {
       console.error(e);
       this.show('Erreur lors de la modification', 'danger');
+    } finally {
+      this.busyUserId.set(null);
     }
+  }
+
+  setStatusFilter(status: StatusFilter) {
+    this.statusFilter.set(status);
   }
 
   // ---------- Films ----------
 
   async loadFilms() {
-    const q = query(collection(db, 'films'), orderBy('createdAt', 'desc'));
-    const snap = await getDocs(q);
-    this.films = snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        titre: data['titre'] ?? '',
-        annee: data['annee'] ?? 0,
-        genres: data['genres'] ?? [],
-      };
-    });
+    this.filmsLoading.set(true);
+    this.filmsError.set('');
+    try {
+      this.films.set(await this.customFilms.list());
+    } catch (e) {
+      console.error(e);
+      this.filmsError.set('Impossible de charger les films.');
+    } finally {
+      this.filmsLoading.set(false);
+    }
   }
 
   async addFilm() {
-    if (!this.titre.trim() || !this.resume.trim() || !this.annee) {
-      return this.show('Titre, résumé et année sont obligatoires', 'warning');
+    if (this.saving()) return;
+
+    const result = validateFilm(
+      {
+        titre: this.titre(),
+        resume: this.resume(),
+        annee: this.annee(),
+        genres: this.genres(),
+        acteurs: this.acteurs(),
+        affiche: this.affiche(),
+      },
+      this.films(),
+    );
+    this.errors.set(result.errors);
+    if (!result.valid || !result.data) {
+      return this.show('Corrige les champs indiqués', 'warning');
     }
+
+    this.saving.set(true);
     try {
-      await addDoc(collection(db, 'films'), {
-        titre: this.titre.trim(),
-        resume: this.resume.trim(),
-        genres: this.split(this.genres),
-        annee: this.annee,
-        acteurs: this.split(this.acteurs),
-        affiche: this.affiche.trim(),
-        createdAt: serverTimestamp(),
-      });
-      this.titre = '';
-      this.resume = '';
-      this.genres = '';
-      this.annee = null;
-      this.acteurs = '';
-      this.affiche = '';
+      await this.customFilms.add(result.data);
+      this.resetForm();
       this.show('Film ajouté', 'success');
       await this.loadFilms();
     } catch (e) {
       console.error(e);
       this.show('Erreur lors de l\'ajout du film', 'danger');
+    } finally {
+      this.saving.set(false);
     }
   }
 
-  async deleteFilm(f: Film) {
+  async deleteFilm(f: CustomFilm) {
+    const ok = await this.confirm('Supprimer ce film ?', `« ${f.titre} » sera retiré du catalogue.`, 'Supprimer');
+    if (!ok) return;
     try {
-      await deleteDoc(doc(db, 'films', f.id));
-      this.films = this.films.filter((x) => x.id !== f.id);
+      await this.customFilms.remove(f.id);
+      this.films.update((list) => list.filter((x) => x.id !== f.id));
       this.show('Film supprimé', 'success');
     } catch (e) {
       console.error(e);
@@ -148,8 +166,30 @@ export class AdminPage implements OnInit {
     }
   }
 
-  private split(value: string): string[] {
-    return value.split(',').map((s) => s.trim()).filter((s) => s);
+  private resetForm() {
+    this.titre.set('');
+    this.resume.set('');
+    this.annee.set(null);
+    this.genres.set('');
+    this.acteurs.set('');
+    this.affiche.set('');
+    this.errors.set({});
+  }
+
+  // ---------- Utilitaires ----------
+
+  private async confirm(header: string, message: string, confirmText: string): Promise<boolean> {
+    const alert = await this.alerts.create({
+      header,
+      message,
+      buttons: [
+        { text: 'Annuler', role: 'cancel' },
+        { text: confirmText, role: 'confirm' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'confirm';
   }
 
   private async show(message: string, color: string) {

@@ -11,86 +11,124 @@
   <div class="admin-wrap">
 
     <div class="tabs">
-      <button [class.active]="tab === 'users'" (click)="tab = 'users'">Utilisateurs ({{ users.length }})</button>
-      <button [class.active]="tab === 'films'" (click)="tab = 'films'">Films ({{ films.length }})</button>
+      <button [class.active]="tab() === 'users'" (click)="tab.set('users')">Utilisateurs ({{ users().length }})</button>
+      <button [class.active]="tab() === 'films'" (click)="tab.set('films')">Films ({{ films().length }})</button>
     </div>
 
-    @if (tab === 'users') {
+    @if (tab() === 'users') {
       <div class="card">
-        @for (u of users; track u.id) {
-          <div class="row">
-            <div class="info">
-              <strong>{{ u.prenom }} {{ u.nom }}</strong>
-              <span>{{ u.email }}</span>
+        <input
+          class="search"
+          type="search"
+          placeholder="Rechercher par nom ou email..."
+          aria-label="Rechercher un utilisateur"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+
+        <div class="filters">
+          <button [class.active]="statusFilter() === 'all'" (click)="setStatusFilter('all')">Tous</button>
+          <button [class.active]="statusFilter() === 'active'" (click)="setStatusFilter('active')">Actifs</button>
+          <button [class.active]="statusFilter() === 'disabled'" (click)="setStatusFilter('disabled')">
+            Désactivés ({{ disabledCount() }})
+          </button>
+        </div>
+
+        @if (usersLoading()) {
+          <p class="empty">Chargement...</p>
+        } @else if (usersError()) {
+          <p class="empty error">{{ usersError() }}</p>
+          <ion-button expand="block" fill="outline" (click)="loadUsers()">Réessayer</ion-button>
+        } @else {
+          @for (u of filteredUsers(); track u.id) {
+            <div class="row">
+              <div class="info">
+                <strong>{{ u.prenom }} {{ u.nom }}@if (u.id === myUid()) { <em> (toi)</em> }</strong>
+                <span>{{ u.email }}</span>
+              </div>
+              <span class="badge" [class.off]="!u.active">{{ u.active ? 'Actif' : 'Désactivé' }}</span>
+              @if (u.role === 'admin') {
+                <span class="badge admin">Admin</span>
+              }
+              <ion-button
+                size="small"
+                [color]="u.active ? 'danger' : 'success'"
+                [disabled]="u.id === myUid() || busyUserId() === u.id"
+                (click)="toggleActive(u)">
+                {{ u.active ? 'Désactiver' : 'Activer' }}
+              </ion-button>
             </div>
-            <span class="badge" [class.off]="!u.active">{{ u.active ? 'Actif' : 'Désactivé' }}</span>
-            @if (u.role === 'admin') {
-              <span class="badge admin">Admin</span>
-            }
-            <ion-button
-              size="small"
-              [color]="u.active ? 'danger' : 'success'"
-              (click)="toggleActive(u)">
-              {{ u.active ? 'Désactiver' : 'Activer' }}
-            </ion-button>
-          </div>
-        } @empty {
-          <p class="empty">Aucun utilisateur.</p>
+          } @empty {
+            <p class="empty">{{ users().length === 0 ? 'Aucun utilisateur.' : 'Aucun résultat pour ce filtre.' }}</p>
+          }
         }
       </div>
     }
 
-    @if (tab === 'films') {
+    @if (tab() === 'films') {
       <div class="card">
         <h3>Ajouter un film</h3>
 
         <div class="form-grid">
           <div class="field full">
             <label>Titre</label>
-            <ion-input aria-label="Titre" autocomplete="off" [(ngModel)]="titre"></ion-input>
+            <ion-input aria-label="Titre" autocomplete="off" [ngModel]="titre()" (ngModelChange)="titre.set($event)"></ion-input>
+            @if (errors().titre) { <small class="field-error">{{ errors().titre }}</small> }
           </div>
 
           <div class="field full">
             <label>Résumé</label>
-            <textarea rows="4" [(ngModel)]="resume"></textarea>
+            <textarea rows="4" aria-label="Résumé" [ngModel]="resume()" (ngModelChange)="resume.set($event)"></textarea>
+            @if (errors().resume) { <small class="field-error">{{ errors().resume }}</small> }
           </div>
 
           <div class="field">
             <label>Année de sortie</label>
-            <ion-input aria-label="Année" type="number" [(ngModel)]="annee"></ion-input>
+            <ion-input aria-label="Année" type="number" [ngModel]="annee()" (ngModelChange)="annee.set($event)"></ion-input>
+            @if (errors().annee) { <small class="field-error">{{ errors().annee }}</small> }
           </div>
 
           <div class="field">
             <label>Genres (séparés par une virgule)</label>
-            <ion-input aria-label="Genres" autocomplete="off" [(ngModel)]="genres"></ion-input>
+            <ion-input aria-label="Genres" autocomplete="off" [ngModel]="genres()" (ngModelChange)="genres.set($event)"></ion-input>
           </div>
 
           <div class="field full">
             <label>Acteurs (séparés par une virgule)</label>
-            <ion-input aria-label="Acteurs" autocomplete="off" [(ngModel)]="acteurs"></ion-input>
+            <ion-input aria-label="Acteurs" autocomplete="off" [ngModel]="acteurs()" (ngModelChange)="acteurs.set($event)"></ion-input>
           </div>
 
           <div class="field full">
             <label>Lien de l'affiche (URL)</label>
-            <ion-input aria-label="Affiche" autocomplete="off" [(ngModel)]="affiche"></ion-input>
+            <ion-input aria-label="Affiche" autocomplete="off" [ngModel]="affiche()" (ngModelChange)="affiche.set($event)"></ion-input>
+            @if (errors().affiche) { <small class="field-error">{{ errors().affiche }}</small> }
           </div>
         </div>
 
-        <ion-button expand="block" (click)="addFilm()">Ajouter le film</ion-button>
+        <ion-button expand="block" [disabled]="saving()" (click)="addFilm()">
+          {{ saving() ? 'Ajout en cours...' : 'Ajouter le film' }}
+        </ion-button>
       </div>
 
       <div class="card">
         <h3>Films ajoutés</h3>
-        @for (f of films; track f.id) {
-          <div class="row">
-            <div class="info">
-              <strong>{{ f.titre }} ({{ f.annee }})</strong>
-              <span>{{ f.genres.join(', ') }}</span>
+        @if (filmsLoading()) {
+          <p class="empty">Chargement...</p>
+        } @else if (filmsError()) {
+          <p class="empty error">{{ filmsError() }}</p>
+          <ion-button expand="block" fill="outline" (click)="loadFilms()">Réessayer</ion-button>
+        } @else {
+          @for (f of films(); track f.id) {
+            <div class="row">
+              <div class="info">
+                <strong>{{ f.titre }} ({{ f.annee }})</strong>
+                <span>{{ f.genres.join(', ') }}</span>
+              </div>
+              <ion-button size="small" color="danger" fill="outline" (click)="deleteFilm(f)">Supprimer</ion-button>
             </div>
-            <ion-button size="small" color="danger" fill="outline" (click)="deleteFilm(f)">Supprimer</ion-button>
-          </div>
-        } @empty {
-          <p class="empty">Aucun film ajouté pour le moment.</p>
+          } @empty {
+            <p class="empty">Aucun film ajouté pour le moment.</p>
+          }
         }
       </div>
     }

@@ -1,18 +1,32 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
-import { AuthService } from '../services/auth.service';
+import { AccessService, CurrentAccess } from '../services/access.service';
 
+/**
+ * Réservé aux administrateurs actifs.
+ * - non connecté          → /login
+ * - compte désactivé      → déconnexion + /login
+ * - utilisateur standard  → /home
+ * En cas de doute (statut illisible), l'accès est refusé.
+ */
 export const adminGuard: CanActivateFn = async () => {
-  const auth = inject(AuthService);
+  const access = inject(AccessService);
   const router = inject(Router);
 
-  const user = await auth.getCurrentUser();
-  if (!user) return router.createUrlTree(['/login']);
+  let state: CurrentAccess;
+  try {
+    state = await access.getAccess();
+  } catch (e) {
+    console.error(e);
+    return router.createUrlTree(['/home']);
+  }
 
-  const snap = await getDoc(doc(db, 'users', user.uid));
-  const isAdmin = snap.exists() && snap.data()['role'] === 'admin';
+  if (!state.loggedIn) return router.createUrlTree(['/login']);
 
-  return isAdmin ? true : router.createUrlTree(['/home']);
+  if (!state.active) {
+    await access.blockDisabledAccount();
+    return router.createUrlTree(['/login']);
+  }
+
+  return state.role === 'admin' ? true : router.createUrlTree(['/home']);
 };

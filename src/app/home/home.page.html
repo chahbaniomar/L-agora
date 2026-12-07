@@ -22,6 +22,25 @@
     (input)="onSearch($event)"
   />
 
+  @if (visibleCustomFilms.length > 0) {
+    <h2 class="section-title">Ajoutés par l'équipe</h2>
+    <div class="grid">
+      @for (f of visibleCustomFilms; track f.id) {
+        <div class="card" (click)="openCustomFilm(f.id)">
+          @if (f.affiche) {
+            <img [src]="f.affiche" [alt]="f.titre" loading="lazy" />
+          } @else {
+            <div class="no-poster">Pas d'affiche</div>
+          }
+          <div class="card-info">
+            <div class="card-title">{{ f.titre }}</div>
+            <div class="card-meta">{{ f.annee }}</div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
   <h2 class="section-title">{{ searchTerm.trim() ? 'Résultats' : 'Films populaires' }}</h2>
 
   @if (loading) {

@@ -45,6 +45,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'film/:id',
+    loadComponent: () =>
+      import('./pages/custom-movie/custom-movie.page').then((m) => m.CustomMoviePage),
+    canActivate: [authGuard],
+  },
+  {
     path: 'admin',
     loadComponent: () => import('./pages/admin/admin.page').then((m) => m.AdminPage),
     canActivate: [adminGuard],

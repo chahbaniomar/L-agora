@@ -4,6 +4,7 @@ import { IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonButton } fr
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AuthService } from '../services/auth.service';
+import { CustomFilm, CustomFilmsService } from '../services/custom-films.service';
 import { MovieSummary, TmdbService } from '../services/tmdb.service';
 
 @Component({
@@ -16,16 +17,19 @@ export class HomePage implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   private tmdb = inject(TmdbService);
+  private customFilmsService = inject(CustomFilmsService);
   private cdr = inject(ChangeDetectorRef);
 
   isAdmin = false;
   movies: MovieSummary[] = [];
+  customFilms: CustomFilm[] = [];
   loading = false;
   errorMsg = '';
   searchTerm = '';
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   async ngOnInit() {
+    void this.loadCustomFilms();
     await this.loadMovies();
 
     const user = await this.auth.getCurrentUser();
@@ -51,10 +55,31 @@ export class HomePage implements OnInit {
     }
   }
 
+  /** Films ajoutés par l'administration (base de départ), en plus du catalogue TMDB. */
+  async loadCustomFilms() {
+    try {
+      this.customFilms = await this.customFilmsService.list();
+    } catch (e) {
+      console.error(e);
+      this.customFilms = [];
+    }
+    this.cdr.markForCheck();
+  }
+
+  get visibleCustomFilms(): CustomFilm[] {
+    const term = this.searchTerm.trim().toLowerCase();
+    return term ? this.customFilms.filter((f) => f.titre.toLowerCase().includes(term)) : this.customFilms;
+  }
+
+  openCustomFilm(id: string) {
+    this.router.navigate(['/film', id]);
+  }
+
   onSearch(event: Event) {
     this.searchTerm = (event.target as HTMLInputElement).value;
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.loadMovies(), 400);
+    this.cdr.markForCheck();
   }
 
   goProfile() {

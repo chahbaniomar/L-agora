@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// Règles de sécurité Firestore de L'AGORA.
+// Objectifs :
+//  - un utilisateur ne modifie que SES données privées (profil, favoris) ;
+//  - un utilisateur ne peut pas se donner le rôle admin ni se réactiver ;
+//  - seuls les administrateurs actifs ajoutent/suppriment des films et changent le statut des comptes ;
+//  - un compte désactivé n'a plus accès aux données (sauf la lecture de son propre profil, pour que
+//    l'application puisse lui afficher « compte désactivé »).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function myProfilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    // Compte actif = profil existant et champ `active` différent de false.
+    function isActive() {
+      return signedIn() && exists(myProfilePath())
+        && get(myProfilePath()).data.get('active', true) != false;
+    }
+
+    function isAdmin() {
+      return isActive() && get(myProfilePath()).data.get('role', 'user') == 'admin';
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    match /users/{uid} {
+      // Le matching lit les profils des autres utilisateurs actifs.
+      allow read: if isOwner(uid) || isActive();
+
+      // Inscription : le nouveau compte est toujours « user » et « actif ».
+      allow create: if isOwner(uid)
+        && request.resource.data.role == 'user'
+        && request.resource.data.active == true;
+
+      allow update: if
+        // l'utilisateur modifie son profil, jamais son rôle, son statut ni son email
+        (isOwner(uid) && isActive()
+          && !changedKeys().hasAny(['role', 'active', 'email', 'createdAt']))
+        // un admin active/désactive un AUTRE compte (et rien d'autre)
+        || (isAdmin() && !isOwner(uid) && changedKeys().hasOnly(['active']));
+
+      // Un compte n'est jamais supprimé : on le désactive.
+      allow delete: if false;
+
+      match /favorites/{movieId} {
+        allow read: if isActive();
+        allow write: if isOwner(uid) && isActive();
+      }
+    }
+
+    match /films/{filmId} {
+      allow read: if isActive();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

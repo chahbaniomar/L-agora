@@ -24,6 +24,17 @@ export class MovieDetailsPage implements OnInit {
   errorMsg = '';
   isFavorite = false;
   favBusy = false;
+    get releaseDateLabel(): string {
+    const d = this.movie?.releaseDate;
+    return d
+      ? new Date(d).toLocaleDateString('fr-FR', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+      : '—';
+  }
 
   async ngOnInit() {
     const id = Number(this.route.snapshot.paramMap.get('id'));

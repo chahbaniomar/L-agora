@@ -21,7 +21,7 @@
       <div class="content">
         <h1>{{ movie.title }}</h1>
         <p class="meta">
-          {{ movie.year ?? '—' }} • ⭐ {{ movie.voteAverage.toFixed(1) }}
+          {{ releaseDateLabel }} • ⭐ {{ movie.voteAverage.toFixed(1) }}
         </p>
 
         <button class="fav-btn" [class.active]="isFavorite" [disabled]="favBusy" (click)="toggleFavorite()">
